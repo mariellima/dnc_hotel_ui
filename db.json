@@ -1,0 +1,11 @@
+{
+  "users": [
+    {
+      "id": 1,
+      "name": "Fabio Lima",
+      "email": "fabio@teste.com",
+      "password": "123456",
+      "avatar": null
+    }
+  ]
+}
