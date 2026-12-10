@@ -1,25 +1,57 @@
-import NextAuth from 'next-auth';
+/* eslint-disable @typescript-eslint/no-explicit-any */
+import NextAuth, { NextAuthOptions } from 'next-auth';
 import CredentialsProvider from 'next-auth/providers/credentials';
+import axios from 'axios';
+import { cookies } from 'next/headers';
 
-const authOptions = {
+const authOptions: NextAuthOptions = {
   providers: [
     CredentialsProvider({
       name: 'Credentials',
       credentials: {
-        email: { label: 'Email', type: 'email' },
+        email: { label: 'E-mail', type: 'email' },
         password: { label: 'Senha', type: 'password' },
       },
-      authorize: async (credentials) => {
-        console.log('Fui chamado pela função sign-in', credentials);
+      async authorize(credentials) {
+        if (!credentials) throw new Error('no credentials!');
 
-        return null;
+        const {
+          data: { access_token },
+        } = await axios.post('/auth/login', {
+          email: credentials?.email,
+          password: credentials?.password,
+        });
+
+        (await cookies()).set('access_token', access_token);
+
+        const { sub: id } = JSON.parse(
+          Buffer.from(access_token.split('.')[1], 'base64').toString(),
+        );
+
+        const { data: user } = await axios.get(`/users/${id}`, {
+          headers: { Authorization: `Bearer ${access_token}` },
+        });
+
+        return {
+          ...user,
+          access_token,
+          image: user.avatar,
+        };
       },
     }),
   ],
-  pages: {
-    signIn: '/login',
+  callbacks: {
+    async jwt({ token, user }) {
+      return { ...token, ...user };
+    },
+    async session({ session, token }) {
+      session.user = token as any;
+      return session;
+    },
   },
+  pages: { signIn: '/login' },
 };
 
 const handler = NextAuth(authOptions);
+
 export { handler as GET, handler as POST };
